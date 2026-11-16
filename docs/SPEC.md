@@ -287,6 +287,7 @@ USD のテキスト形式（`.usda`）。pxr を使わず自前で書き、読�
 | STL | バイナリ。全部の物体を 1 つに | バイナリ・テキスト |
 | 3MF | 単位 mm、部品ごとの object、色は basematerials（三角形ごと） | unit を mm に直す。build の item・components の transform を反映 |
 | OBJ | 部品ごとの `o`、色ごとの `usemtl`、同じ名前の `.mtl`（Kd） | v / f（多角形は扇形に分割、負の番号も可）、o / g ごとに分ける |
+| GLB | glTF 2.0 のバイナリ。単位 m・+Y が上。部品ごとのノード、色ごとのプリミティブと PBR マテリアル、面ごとになめらかな法線（D74） | 読まない |
 - 単位は mm（STL・OBJ は単位を持たないので mm とみなす）。読み込んだ物体は 1 つのメッシュにまとめ、インポートのフィーチャーだけの
   未保存のパートにする。色は読まない
 - 細かさ（`quality`）: `coarse` / `standard`（表示と同じメッシュ）/ `fine`。アセンブリは部品の姿勢（`Component.matrix()`）を掛ける
@@ -310,7 +311,7 @@ USD のテキスト形式（`.usda`）。pxr を使わず自前で書き、読�
 | `agent.chat {text, images?, doc?}` / `agent.poll {since, wait?}` / `agent.stop` / `agent.reset` | AI に依頼（裏で動く）/ 経過のイベント（ロックの外で最大 wait 秒待つ）/ 止める / 新しい会話（D67） |
 | `doc.demo {kind?}` | デモ部品を作る。kind = plate（板・ボス・穴・フィレット。既定）/ car（車。D63） |
 | `doc.open {path}` | `.usda`（旧形式も可）を開く。アセンブリなら部品のパートも開く。`.stl / .3mf / .obj` は取り込んだパートにする（D71） |
-| `doc.export {doc, path, quality?}` | パート・アセンブリを STL / 3MF / OBJ に書き出す（拡張子で形式。quality = coarse / standard / fine）。戻り値 `{path, files, objects, triangles}`（D71） |
+| `doc.export {doc, path, quality?}` | パート・アセンブリを STL / 3MF / OBJ / GLB に書き出す（拡張子で形式。quality = coarse / standard / fine）。戻り値 `{path, files, objects, triangles}`（D71） |
 | `asm.joints {doc}` | 「動かしてみる」の回転軸: 固定でない部品ごとに同心円の合致の相手の軸 `[{comp, origin, dir}]`（世界座標。文書は変えない。D70） |
 | `ui.progress` | 開いている途中の進み具合 `{title, step, done, total}` か null（HTTP のロックの外。D69） |
 | `appearance.set {doc, color, feature?/features?/face?/faces?}` | 外観（色 "#rrggbb"、null で解除）。対象なしはパート全体。面 > フィーチャー > パート（D69） |
@@ -436,7 +437,7 @@ import は下の層へだけ。上の層の関数は core.js の `ui` 表を通�
 - キー: Ctrl+Z / Ctrl+Y / Ctrl+S（保存）/ Ctrl+Shift+S / Ctrl+O（開く）/ Ctrl+B（再構築）/ F2 / Del / Enter / Esc
 - 保存・開く: OS のファイルダイアログ（`ui.pick_path`）。出せない環境では画面内のパスの入力欄。保存先が未定か旧形式なら聞く。
   題名に変更ありの印（*）、未保存なら「（未保存）」。BRep が書けなかったなどの警告は赤い通知で出す
-- 書き出し（D71）: 保存の横の ▾ のメニュー（名前を付けて保存・STL / 3MF / OBJ で書き出し・細かさ）。細かさは選んだものを覚える
+- 書き出し（D71）: 保存の横の ▾ のメニュー（名前を付けて保存・STL / 3MF / GLB / OBJ で書き出し・細かさ）。細かさは選んだものを覚える
   （localStorage）。開くのダイアログはメッシュのファイルも選べる
 - 押し出し・カット・回転の対象: 編集中のスケッチ → ツリーで選択中のスケッチ → ツリー末尾の未使用スケッチ（編集中のまま押せる）
 - スケッチ編集（app/web/sketch.js）

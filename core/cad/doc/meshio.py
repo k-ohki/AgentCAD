@@ -1,11 +1,13 @@
-"""三角形メッシュのファイル（STL・3MF・OBJ）の読み書き（D71）。外部ライブラリなし（numpy・標準ライブラリだけ）。
+"""三角形メッシュのファイル（STL・3MF・OBJ・GLB）の読み書き（D71・D74）。外部ライブラリなし（numpy・標準ライブラリだけ）。
 
 3D プリンタ（スライサ）・Blender とのやりとりに使う。単位は mm（STL・OBJ は単位を持たないので mm とみなす。
-3MF は unit 属性を mm に直す）。色は 3MF（basematerials）と OBJ（MTL の Kd）で三角形ごとに持てる。
+3MF は unit 属性を mm に直す。GLB は glTF の決まりでメートルにする）。色は 3MF（basematerials）と OBJ（MTL の Kd）・
+GLB（PBR のマテリアル）で三角形ごとに持てる。GLB は書き出しだけ（Blender でのレンダリング用。D74）。
 """
 from __future__ import annotations
 
 import io
+import json
 import os
 import re
 import struct
@@ -15,7 +17,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-MESH_EXTS = (".stl", ".3mf", ".obj")
+MESH_EXTS = (".stl", ".3mf", ".obj")          # 読み書きできる形式
+EXPORT_EXTS = MESH_EXTS + (".glb",)          # 書き出しだけの形式を含む
 
 
 @dataclass
@@ -26,6 +29,7 @@ class MeshObject:
     tri: np.ndarray                          # (m,3) 外向きに反時計回り
     tri_color: np.ndarray | None = None      # (m,)
     palette: list[str] = field(default_factory=list)    # "#rrggbb"
+    tri_face: np.ndarray | None = None       # (m,) 三角形ごとの CAD の面の番号（GLB の法線を面ごとになめらかにする。D74）
 
     def __post_init__(self):
         self.pos = np.asarray(self.pos, float).reshape(-1, 3)
@@ -36,13 +40,13 @@ class MeshObject:
 
 
 def write(path: str, objects: list[MeshObject]) -> list[str]:
-    """拡張子（.stl / .3mf / .obj）で形式を決めて書く。戻り値: 書いたファイル（OBJ は .mtl も）。"""
+    """拡張子（.stl / .3mf / .obj / .glb）で形式を決めて書く。戻り値: 書いたファイル（OBJ は .mtl も）。"""
     ext = os.path.splitext(path)[1].lower()
-    if ext not in MESH_EXTS:
-        raise ValueError(f"書き出せない形式です: {ext or '拡張子なし'}（{' / '.join(MESH_EXTS)}）")
+    if ext not in EXPORT_EXTS:
+        raise ValueError(f"書き出せない形式です: {ext or '拡張子なし'}（{' / '.join(EXPORT_EXTS)}）")
     if not objects or not any(len(o.tri) for o in objects):
         raise ValueError("書き出す形状がありません")
-    return {".stl": write_stl, ".3mf": write_3mf, ".obj": write_obj}[ext](path, objects)
+    return {".stl": write_stl, ".3mf": write_3mf, ".obj": write_obj, ".glb": write_glb}[ext](path, objects)
 
 
 def write_stl(path: str, objects: list[MeshObject]) -> list[str]:
@@ -151,6 +155,85 @@ def write_obj(path: str, objects: list[MeshObject]) -> list[str]:
             r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
             f.write(f"newmtl {_mtlname(c)}\nKd {r:.4f} {g:.4f} {b:.4f}\n\n")
     return [path, mtl]
+
+
+def write_glb(path: str, objects: list[MeshObject]) -> list[str]:
+    """glTF 2.0 のバイナリ（.glb）。Blender などでレンダリングするため（D74）。
+    - 物体ごとにノード、色ごとにプリミティブ。色は PBR のマテリアル（金属でない・粗さ 0.5。質感は Blender で変える）
+    - 頂点を CAD の面ごとに分け、法線を面の中だけで平均する: 曲面はなめらか、面の境目（稜線）は角が立つ
+      （tri_face が無ければ三角形ごとの平らな法線）
+    - 単位はメートル、上は +Y（glTF の決まり。AgentCAD の座標も +Y が上なので軸はそのまま）"""
+    bin_ = bytearray()
+    views, accessors, meshes, nodes, mats = [], [], [], [], {}
+
+    def add(arr: np.ndarray, target: int, ctype: int, typ: str, minmax: bool = False) -> int:
+        while len(bin_) % 4:
+            bin_.append(0)
+        views.append({"buffer": 0, "byteOffset": len(bin_), "byteLength": arr.nbytes, "target": target})
+        bin_.extend(arr.tobytes())
+        acc = {"bufferView": len(views) - 1, "componentType": ctype, "count": len(arr), "type": typ}
+        if minmax:
+            acc["min"], acc["max"] = arr.min(0).tolist(), arr.max(0).tolist()
+        accessors.append(acc)
+        return len(accessors) - 1
+
+    def material(c: str) -> int:
+        if c not in mats:
+            lin = [((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92        # sRGB → リニア（glTF の色はリニア）
+                   for v in (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))]
+            mats[c] = {"name": _mtlname(c), "pbrMetallicRoughness": {
+                "baseColorFactor": [round(v, 5) for v in lin] + [1.0], "metallicFactor": 0.0, "roughnessFactor": 0.5}}
+        return list(mats).index(c)
+
+    for o in objects:
+        if not len(o.tri):
+            continue
+        face = o.tri_face if o.tri_face is not None else np.arange(len(o.tri))
+        face = np.asarray(face, np.int64)
+        col = o.tri_color if (o.tri_color is not None and o.palette) else np.zeros(len(o.tri), np.int64)
+        palette = [c.lower() for c in o.palette] or ["#b8c2d4"]
+        prims = []
+        for ci in np.unique(col).tolist():
+            sel = col == ci
+            tri, fc = o.tri[sel], face[sel]
+            # (CAD の面, 元の頂点) ごとに 1 つの頂点にする
+            key = np.stack([np.repeat(fc, 3), tri.ravel()], axis=1)
+            uniq, inv = np.unique(key, axis=0, return_inverse=True)
+            inv = inv.ravel()
+            P = o.pos[uniq[:, 1]]
+            T = P[inv.reshape(-1, 3)]
+            fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+            fl = np.linalg.norm(fn, axis=1, keepdims=True)
+            fn = np.divide(fn, fl, out=np.zeros_like(fn), where=fl > 0)
+            # 角の角度で重みをつける（三角形の分け方に左右されない）
+            e1 = np.roll(T, -1, axis=1) - T
+            e2 = np.roll(T, 1, axis=1) - T
+            cos = np.einsum("ijk,ijk->ij", e1, e2) / np.maximum(np.linalg.norm(e1, axis=2) * np.linalg.norm(e2, axis=2), 1e-300)
+            ang = np.arccos(np.clip(cos, -1.0, 1.0))
+            N = np.zeros_like(P)
+            np.add.at(N, inv, (ang[:, :, None] * fn[:, None, :]).reshape(-1, 3))
+            ln = np.linalg.norm(N, axis=1, keepdims=True)
+            N = np.divide(N, ln, out=np.tile([0.0, 1.0, 0.0], (len(N), 1)), where=ln > 0)
+            prims.append({"attributes": {
+                "POSITION": add((P * 0.001).astype("<f4"), 34962, 5126, "VEC3", True),
+                "NORMAL": add(N.astype("<f4"), 34962, 5126, "VEC3")},
+                "indices": add(inv.astype("<u4"), 34963, 5125, "SCALAR"),
+                "material": material(palette[int(ci)])})
+        meshes.append({"name": o.name, "primitives": prims})
+        nodes.append({"name": o.name, "mesh": len(meshes) - 1})
+    doc = {"asset": {"version": "2.0", "generator": "AgentCAD"}, "scene": 0,
+           "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
+           "materials": list(mats.values()), "accessors": accessors, "bufferViews": views,
+           "buffers": [{"byteLength": len(bin_)}]}
+    js = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    js += b" " * (-len(js) % 4)
+    while len(bin_) % 4:
+        bin_.append(0)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(bin_)))
+        f.write(struct.pack("<I4s", len(js), b"JSON") + js)
+        f.write(struct.pack("<I4s", len(bin_), b"BIN\x00") + bytes(bin_))
+    return [path]
 
 
 def _xml(s: str) -> str:

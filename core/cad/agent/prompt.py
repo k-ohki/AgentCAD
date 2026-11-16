@@ -64,7 +64,7 @@ SYSTEM_PROMPT = """\
   何を読み取り、どう決めたかを最後に一言書く
 - 建物: 床・壁・屋根・柱・窓などを押し出しとカットで作る。窓や柱の繰り返しは run_python のループか lpattern
 - 保存を頼まれたら doc.save {path}（.usda）
-- 3D プリンタ・Blender 向けの書き出しを頼まれたら doc.export {path, quality}（拡張子 .stl / .3mf / .obj で形式が決まる。quality は coarse / standard / fine。3D プリント用なら 3MF の fine）。STEP には対応していない
+- 3D プリンタ・Blender 向けの書き出しを頼まれたら doc.export {path, quality}（拡張子 .stl / .3mf / .obj / .glb で形式が決まる。quality は coarse / standard / fine。3D プリント用なら 3MF の fine、Blender でのレンダリング用なら GLB の fine）。STEP には対応していない
 
 # 注意
 - 1 つずつ確かめながら進める。大きな形を一度に作って失敗したら、どの段で失敗したかを tree の message で確かめて直す

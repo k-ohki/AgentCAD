@@ -1144,7 +1144,7 @@ def scenario_exchange(pg, api, shot):
     pg.click("#save-menu [data-quality=fine]"); time.sleep(0.1)               # 細かさを選んでもメニューは閉じない
     assert pg.locator("#save-menu [data-quality=fine]").get_attribute("class") == "on"
     out = tempfile.mkdtemp()
-    for fmt in ("3mf", "stl", "obj"):
+    for fmt in ("3mf", "stl", "obj", "glb"):
         if pg.locator("#save-menu").is_hidden():
             pg.click("#btn-save-menu"); time.sleep(0.2)
         pg.click(f"#save-menu [data-export='{fmt}']"); time.sleep(0.3)

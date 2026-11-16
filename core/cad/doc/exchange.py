@@ -1,4 +1,4 @@
-"""ほかのソフトとのやりとり（D71）: 三角形メッシュのファイル（STL・3MF・OBJ）の読み込みと書き出し。
+"""ほかのソフトとのやりとり（D71）: 三角形メッシュのファイル（STL・3MF・OBJ）の読み込みと書き出し（GLB は書き出しだけ。D74）。
 
 読み込み: ファイルの全部の物体を 1 つのメッシュにまとめ、インポートのフィーチャー 1 つだけのパートにする。
 書き出し: パートはボディ、アセンブリは部品ごとに姿勢を反映したボディ。3MF・OBJ は物体（部品）ごとに分け、面の色（外観）も書く。
@@ -51,7 +51,8 @@ def part_object(doc: PartDocument, name: str, quality: str = "standard", matrix=
     palette = sorted(set(cols))
     pidx = {c: i for i, c in enumerate(palette)}
     face_col = np.array([pidx[c] for c in cols], np.int64)
-    return meshio.MeshObject(name, pos, tri, face_col[np.asarray(m.face_of_triangle, np.int64)], palette)
+    fot = np.asarray(m.face_of_triangle, np.int64)
+    return meshio.MeshObject(name, pos, tri, face_col[fot], palette, tri_face=fot)
 
 
 def export(ws, did: str, path: str, quality: str = "standard") -> dict:

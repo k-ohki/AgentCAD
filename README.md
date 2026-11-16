@@ -290,11 +290,15 @@ The desktop version follows the same steps as "Desktop version (Tauri)" above. I
 `python` to the venv's Python (for example `/Users/<username>/src/AgentCAD/.venv/bin/python`). The Python server's
 output goes to `$TMPDIR/agentcad-server.log`.
 
-## Exchanging data with other software (STL, 3MF, OBJ)
-- **Export**: ▾ next to the save button → 「STL / 3MF / OBJ で書き出し…」. Both parts and assemblies can be exported
-  (units: mm). Use 3MF (per component, with colors) or STL for 3D printing, and OBJ for Blender (colors go in the
-  `.mtl` file of the same name). 「細かさ」 in the same menu sets how finely curved surfaces are triangulated
+## Exchanging data with other software (STL, 3MF, GLB, OBJ)
+- **Export**: ▾ next to the save button → 「STL / 3MF / GLB / OBJ で書き出し…」. Both parts and assemblies can be exported
+  (units: mm; GLB is in meters as glTF requires). Use 3MF (per component, with colors) or STL for 3D printing, and GLB
+  for rendering in Blender (see below). OBJ is for other software (colors go in the `.mtl` file of the same name). 「細かさ」 in the same menu sets how finely curved surfaces are triangulated
   (coarse / standard / fine)
+- **Photorealistic rendering (Blender)**: export GLB with 細かさ: 細かい (fine), then in Blender File → Import →
+  glTF 2.0. Components come in as separate objects with their colors as materials, and the normals keep curved
+  surfaces smooth and edges sharp, so no clean-up is needed. Add lights, a camera and materials there and render
+  with Cycles
 - **Import**: choose a `.stl` / `.3mf` / `.obj` file with 「開く」 (open) to get a new part holding the imported shape.
   It can be displayed, measured, sketched on, used as an assembly component with mates, and used in drawings, but
   it cannot be modified (no added extrudes, cuts, fillets and so on)

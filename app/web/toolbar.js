@@ -260,13 +260,14 @@ const STANDARD = `
     <button id="btn-open" class="tb" title="開く (Ctrl+O)">${icon("open")}</button>
     <button id="btn-save" class="tb" title="USD（.usda）で保存 (Ctrl+S)。名前を付けて保存は Ctrl+Shift+S（または Shift+クリック）">${icon("save")}</button>
     <div class="menu-wrap">
-      <button id="btn-save-menu" class="tb" title="名前を付けて保存・書き出し（STL / 3MF / OBJ）"><span class="caret">▾</span></button>
+      <button id="btn-save-menu" class="tb" title="名前を付けて保存・書き出し（STL / 3MF / OBJ / GLB）"><span class="caret">▾</span></button>
       <div id="save-menu" class="menu" hidden>
         <button id="menu-saveas">名前を付けて保存…<kbd>Ctrl+Shift+S</kbd></button>
         <hr>
         <button data-export="stl" title="3D プリンタ（スライサ）・Blender 向け。色と部品の区別は持たない">STL で書き出し…<kbd>3D プリンタ</kbd></button>
         <button data-export="3mf" title="3D プリンタ（PrusaSlicer・Bambu Studio・Cura など）向け。部品ごと・色つき">3MF で書き出し…<kbd>3D プリンタ・色</kbd></button>
-        <button data-export="obj" title="Blender ほか向け。部品ごと・色つき（.mtl も書く）">OBJ で書き出し…<kbd>Blender</kbd></button>
+        <button data-export="glb" title="Blender でのレンダリング向け（glTF）。部品ごと・色つき、曲面はなめらか・稜線は角を立てた法線つき">GLB で書き出し…<kbd>Blender・レンダリング</kbd></button>
+        <button data-export="obj" title="ほかのソフト向け。部品ごと・色つき（.mtl も書く）">OBJ で書き出し…<kbd>汎用</kbd></button>
         <hr>
         <button data-quality="coarse" title="三角形を少なく（ファイルが小さい）">細かさ: 粗い</button>
         <button data-quality="standard" title="画面の表示と同じ">細かさ: 標準</button>
