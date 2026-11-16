@@ -106,6 +106,23 @@ def test_http_roundtrip_and_static_files(tmp_path):
         r = rpc("doc.demo")
         assert r["result"]["tree"][0]["name"] == "Sketch1"
         assert "未知のメソッド" in rpc("x.y")["error"]["message"]
+
+        # ほかのサイトからの呼び出しは拒む（D75）
+        def post(headers):
+            body = json.dumps({"id": 1, "method": "doc.list"}).encode()      # 害のないメソッドで確かめる
+            try:
+                return urllib.request.urlopen(urllib.request.Request(base + "/rpc", body, headers)).status
+            except urllib.error.HTTPError as e:
+                return e.code
+        port = httpd.server_address[1]
+        js = {"Content-Type": "application/json"}
+        assert post({"Content-Type": "text/plain"}) == 403                              # 事前確認の要らない形
+        assert post({"Content-Type": "application/x-www-form-urlencoded"}) == 403
+        assert post({**js, "Origin": "https://evil.example"}) == 403
+        assert post({**js, "Origin": "null"}) == 403
+        assert post({**js, "Host": f"evil.example:{port}"}) == 403                      # DNS リバインディング
+        assert post({**js, "Origin": f"http://127.0.0.1:{port}"}) == 200
+        assert post({**js, "Host": f"localhost:{port}", "Origin": f"http://localhost:{port}"}) == 200
     finally:
         httpd.shutdown()
         httpd.server_close()

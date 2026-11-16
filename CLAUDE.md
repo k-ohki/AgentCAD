@@ -120,5 +120,6 @@ run.bat            利用者用の起動（cd core && python -m cad.api）
 - 起動（開発で画面だけ見る）: `cd core && python -m cad.api --kernel prism --no-browser`
 - 保存形式: `docs/SPEC.md` 8 章（`.usda`。定義は `agentcad:definition` の JSON 文字列。旧 `.ucpart/.ucasm` は開くだけ）
 - API の一覧: `docs/SPEC.md` 9 章、実装は `core/cad/api/*.py` の `methods`
+- API を画面の外（スクリプト・curl）から呼ぶときは `Content-Type: application/json` を付ける（無いと 403。D75）
 - 画面のデバッグ用フック: `window.__agentcad = { viewer, sketch, asm, drawing, app, refresh, ... }`
 - ツールバー（D53）: 画面の自動操作でタブ内のボタンを押すときは `scripts/ui_smoke.py` の `cmd()` を使う

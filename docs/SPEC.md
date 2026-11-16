@@ -296,6 +296,7 @@ USD のテキスト形式（`.usda`）。pxr を使わず自前で書き、読�
 ### 9.1 起動
 `run.bat [--demo] [--kernel auto|usd_brep|prism|mock] [--port 8710] [--no-browser]`
 （= `cd core && python -m cad.api …`）。localhost の HTTP サーバが UI（`app/web`）と API を提供し、ブラウザが開く。
+POST /rpc は Content-Type: application/json・Host が 127.0.0.1 / localhost の自分のポート・Origin（あれば）が自分のときだけ受ける（ほかは 403。D75）。
 カーネルの auto は usd_brep → prism（簡易カーネル）の順。
 
 ### 9.2 Workspace（cad/doc/workspace.py）
