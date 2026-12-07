@@ -171,6 +171,66 @@ def test_export_part_with_colors(api, tmp_path, ext):
         assert "Kd 0.0000 1.0000 0.0000" in (tmp_path / "b.mtl").read_text()
 
 
+def read_glb(path):
+    """テスト用の GLB の読み取り: (JSON, アクセサ番号 → numpy 配列)。"""
+    import json
+    import struct
+    b = open(path, "rb").read()
+    magic, ver, total = struct.unpack_from("<4sII", b)
+    assert (magic, ver, total) == (b"glTF", 2, len(b))
+    jl, jt = struct.unpack_from("<I4s", b, 12)
+    assert jt == b"JSON" and jl % 4 == 0
+    doc = json.loads(b[20:20 + jl])
+    bl, bt = struct.unpack_from("<I4s", b, 20 + jl)
+    assert bt == b"BIN\x00" and bl == doc["buffers"][0]["byteLength"]
+    blob = b[28 + jl:28 + jl + bl]
+    ncomp = {"SCALAR": 1, "VEC3": 3}
+    dt = {5126: "<f4", 5125: "<u4"}
+
+    def acc(i):
+        a = doc["accessors"][i]
+        v = doc["bufferViews"][a["bufferView"]]
+        assert v["byteOffset"] % 4 == 0
+        arr = np.frombuffer(blob, dt[a["componentType"]], a["count"] * ncomp[a["type"]], v["byteOffset"])
+        return arr.reshape(a["count"], -1) if a["type"] != "SCALAR" else arr
+    return doc, acc
+
+
+def test_glb_normals_units_and_colors(tmp_path):
+    P, T = cylinder(r=5.0, h=12.0, n=48)
+    n = 48
+    face = np.array([0, 0, 1, 2] * n)                       # 側面 = 0、底 = 1、上 = 2
+    col = np.array([0, 0, 1, 1] * n)
+    path = write_mesh(tmp_path / "c.glb", P, T, tri_color=col, palette=["#00ff00", "#808080"], tri_face=face)
+    doc, acc = read_glb(path)
+    assert doc["materials"][0]["pbrMetallicRoughness"]["baseColorFactor"] == [0.0, 1.0, 0.0, 1.0]
+    assert doc["materials"][1]["pbrMetallicRoughness"]["baseColorFactor"][0] == pytest.approx(0.2158605, abs=1e-5)
+    side, caps = doc["meshes"][0]["primitives"]
+    pos, nor = acc(side["attributes"]["POSITION"]), acc(side["attributes"]["NORMAL"])
+    assert np.abs(pos).max() == pytest.approx(0.012, abs=1e-6)            # mm → m
+    assert len(pos) == 2 * n                                               # 側面の頂点は共有（なめらか）
+    radial = pos[:, :2] / np.linalg.norm(pos[:, :2], axis=1, keepdims=True)
+    assert np.allclose(nor[:, :2], radial, atol=1e-6) and np.allclose(nor[:, 2], 0, atol=1e-6)
+    cpos, cnor = acc(caps["attributes"]["POSITION"]), acc(caps["attributes"]["NORMAL"])
+    assert len(cpos) == 2 * (n + 1)                                        # 底と上は側面と頂点を分ける（稜線が立つ）
+    assert np.allclose(np.abs(cnor[:, 2]), 1, atol=1e-6)
+    assert np.all(np.sign(cnor[:, 2]) == np.where(cpos[:, 2] > 0.006, 1, -1))
+    idx = acc(caps["indices"])
+    assert idx.max() < len(cpos) and len(idx) == 3 * 2 * n
+
+
+def test_export_assembly_glb(api, tmp_path):
+    d = make_part(api, "rect", [[0, 0], [40, 20]], 10, "Block")
+    api.call("appearance.set", {"doc": d, "face": "Extrude1/end", "color": "#00ff00"})
+    r = api.call("doc.export", {"doc": d, "path": str(tmp_path / "b.glb")})
+    doc, acc = read_glb(r["path"])
+    assert [m["name"] for m in doc["meshes"]] == ["Block"] and len(doc["materials"]) == 2
+    pos = np.vstack([acc(p["attributes"]["POSITION"]) for p in doc["meshes"][0]["primitives"]])
+    assert pos.max(0) == pytest.approx([0.04, 0.02, 0.01], abs=1e-6)
+    nor = np.vstack([acc(p["attributes"]["NORMAL"]) for p in doc["meshes"][0]["primitives"]])
+    assert np.allclose(np.sort(np.abs(nor), axis=1), [0, 0, 1], atol=1e-6)   # 箱の法線は軸に平行（平らな面）
+
+
 def test_export_errors(api, tmp_path):
     d = api.call("doc.new")["doc"]
     with pytest.raises(RpcError, match="形状"):

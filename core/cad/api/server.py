@@ -6,6 +6,8 @@
 --shell-windows: 文書を別ウィンドウで開くとき、標準出力に "@@agentcad:window <文書ID> <名前>" を出す（殻がウィンドウを作る）。
 
 1 人で使う前提なので、リクエストは 1 本ずつ処理する（文書をロックで守る）。localhost のみで待ち受ける。
+POST /rpc は自分の画面からの呼び出しだけを受ける（D75）: Host が 127.0.0.1 / localhost の自分のポート、Origin があれば自分、
+Content-Type が application/json。閲覧中のほかのサイトから API（AI の設定・run_python・ファイルの書き込み）を呼ばせないため。
 """
 from __future__ import annotations
 
@@ -52,9 +54,30 @@ def make_handler(api: Api, lock: threading.Lock, web_root: str = WEB_ROOT):
             with open(full, "rb") as f:
                 self._send(200, f.read(), ctype + ("; charset=utf-8" if ctype.startswith("text") else ""))
 
+        def _foreign(self) -> str | None:
+            """自分の画面以外からの呼び出しなら、その理由（D75）。
+            - Content-Type: application/json でないと、ほかのサイトのページも事前確認（preflight）なしに送れてしまう
+              （text/plain などの「単純なリクエスト」）。json なら事前確認が要り、このサーバは応じないのでブラウザが止める
+            - Host: DNS リバインディング（攻撃者のドメインを 127.0.0.1 に向けて同じオリジンを装う）を防ぐ
+            - Origin: ブラウザが付けたときは自分のページか確かめる（Tauri のウィンドウも http://127.0.0.1:<port>）"""
+            port = self.server.server_address[1]
+            hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+            if self.headers.get("Host", "").lower() not in hosts:
+                return "Host"
+            origin = self.headers.get("Origin")
+            if origin is not None and origin.lower() not in {"http://" + h for h in hosts}:
+                return "Origin"
+            if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+                return "Content-Type"
+            return None
+
         def do_POST(self):
             if self.path != "/rpc":
                 return self._send(404, b"not found", "text/plain")
+            bad = self._foreign()
+            if bad:
+                self.log_message("拒否（%s）: Host=%s Origin=%s", bad, self.headers.get("Host"), self.headers.get("Origin"))
+                return self._send(403, f"forbidden ({bad})".encode(), "text/plain")
             try:
                 req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             except json.JSONDecodeError:

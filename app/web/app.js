@@ -766,7 +766,7 @@ async function save(saveAs = false) {
   } catch (e) { toast(e.message, true); }
 }
 
-/** パート・アセンブリを STL / 3MF / OBJ に書き出す（D71）。 */
+/** パート・アセンブリを STL / 3MF / OBJ / GLB に書き出す（D71・D74）。 */
 async function exportMesh(format) {
   const st = app.state;
   if (!st || !["part", "assembly"].includes(st.kind)) { toast("書き出せるのはパートとアセンブリです（図面は図面のタブの PDF・DXF）", true); return; }

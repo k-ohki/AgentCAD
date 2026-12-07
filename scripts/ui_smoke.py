@@ -1144,7 +1144,7 @@ def scenario_exchange(pg, api, shot):
     pg.click("#save-menu [data-quality=fine]"); time.sleep(0.1)               # 細かさを選んでもメニューは閉じない
     assert pg.locator("#save-menu [data-quality=fine]").get_attribute("class") == "on"
     out = tempfile.mkdtemp()
-    for fmt in ("3mf", "stl", "obj"):
+    for fmt in ("3mf", "stl", "obj", "glb"):
         if pg.locator("#save-menu").is_hidden():
             pg.click("#btn-save-menu"); time.sleep(0.2)
         pg.click(f"#save-menu [data-export='{fmt}']"); time.sleep(0.3)
@@ -1170,7 +1170,7 @@ def scenario_windows(pg, api, shot, url):
     pg2.goto(f"{url}?doc={other}"); pg2.wait_for_selector("body[data-ready='1']", timeout=15000)
     assert pg2.evaluate("() => window.__agentcad.app.doc") == other and pg2.title().startswith("Other")
     n = len(api.call("doc.state", {"doc": did, "mesh": False})["tree"])
-    pg2.evaluate(f"() => fetch('/rpc', {{method: 'POST', body: JSON.stringify({{id: 1, method: 'sketch.new', params: {{doc: '{did}', plane: {{plane: 'Top'}}, _client: 'w2'}}}})}})")
+    pg2.evaluate(f"() => fetch('/rpc', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify({{id: 1, method: 'sketch.new', params: {{doc: '{did}', plane: {{plane: 'Top'}}, _client: 'w2'}}}})}})")
     time.sleep(1.6)                                         # 1 秒ごとに確かめて取り直す
     assert len(pg.evaluate("() => window.__agentcad.app.state.tree")) == n + 1
     api.call("sketch.end", {"doc": did})

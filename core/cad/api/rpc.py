@@ -150,7 +150,7 @@ class Api(FeatureApi, SketchApi, AsmApi, DrawingApi, AgentApi):
 
     def ui_pick_path(self, mode: str, doc: str | None = None, ext: str = "usda"):
         """OS のファイルダイアログでパスを選ぶ。戻り値 {path（取り消しは null）, available}。
-        ダイアログを出せない環境では available=false（UI はパスの入力欄に切り替える）。ext: usda / pdf / dxf / stl / 3mf / obj（書き出し先）。"""
+        ダイアログを出せない環境では available=false（UI はパスの入力欄に切り替える）。ext: usda / pdf / dxf / stl / 3mf / obj / glb（書き出し先）。"""
         from .dialogs import DialogUnavailable, pick_path
         initial = None
         if doc is not None and doc in self.ws.docs:
@@ -171,7 +171,7 @@ class Api(FeatureApi, SketchApi, AsmApi, DrawingApi, AgentApi):
         return self.ws.save(doc, path)
 
     def doc_export(self, doc: str, path: str, quality: str = "standard"):
-        """パート・アセンブリを STL / 3MF / OBJ に書き出す（拡張子で形式を決める。D71）。quality: coarse / standard / fine。
+        """パート・アセンブリを STL / 3MF / OBJ / GLB に書き出す（拡張子で形式を決める。D71・D74）。quality: coarse / standard / fine。
         戻り値 {path, files（OBJ は .mtl も）, objects, triangles}。"""
         return self.ws.export(doc, path, quality)
 

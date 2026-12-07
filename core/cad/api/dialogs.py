@@ -39,7 +39,7 @@ def pick_path(mode: str, initial: str | None = None, ext: str = "usda", timeout:
     """mode: "open" / "save"。initial: 最初に見せるパス（フォルダとファイル名）。取り消したら None。"""
     if mode not in ("open", "save"):
         raise ValueError(f"未知の mode: {mode}")
-    if ext not in ("usda", "pdf", "dxf", "stl", "3mf", "obj"):
+    if ext not in ("usda", "pdf", "dxf", "stl", "3mf", "obj", "glb"):
         raise ValueError(f"未知の拡張子: {ext}")
     if os.environ.get("AGENTCAD_NO_DIALOG"):
         raise DialogUnavailable("ファイルダイアログは無効です（AGENTCAD_NO_DIALOG）")

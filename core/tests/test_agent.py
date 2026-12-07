@@ -161,6 +161,7 @@ class FakeStream:
 
 
 def test_anthropic_request_and_parsing():
+    pytest.importorskip("anthropic")             # AnthropicProvider.step が SDK を import する（SDK の無い環境では飛ばす）
     seen = {}
     final = types.SimpleNamespace(stop_reason="tool_use", stop_details=None, content=[
         types.SimpleNamespace(type="thinking", thinking="…"),

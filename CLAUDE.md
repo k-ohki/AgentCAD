@@ -5,7 +5,7 @@
 形状演算（BRep）は外部カーネル usd-brep（NVIDIA、Python 3.12）に任せる。
 **操作感は一般的な機械系 3D CAD の流れ・既定値に合わせる**（利用者の希望。具体的な手本は `CLAUDE.local.md`（公開しない）にある）。
 
-最終更新: 2026-11-15（D1〜D73 まで実装・確認済み。次の段階の候補は `docs/PLAN.md` 6 章）
+最終更新: 2026-11-16（D1〜D74 まで実装・確認済み。次の段階の候補は `docs/PLAN.md` 6 章）
 
 ## 作業環境（利用者の Windows PC の Claude Code）
 - リポジトリの場所で直接作業し、git もそこで管理する（ブランチ main。大きな作業はブランチを切って main に取り込む）
@@ -23,6 +23,8 @@
 - 利用者の確認待ち: DXF の日本語（D60）、実際の AI の API（D67）、デスクトップ版での「動かしてみる」の体感と「その他の色…」（D69・D70）
 - ファイルの読み込み・書き出し（STL・3MF・OBJ。D71）を実装。**利用者の確認待ち**: 実際のスライサ・Blender で開けるか、
   手元の STL を開いたときの面の分かれ方。STEP は usd-brep では不可（PLAN.md 6.0）
+- GLB の書き出し（Blender でのレンダリング用。D74、2026-11-16）。**利用者の確認待ち**: Blender で読んだときの見え方（部品・色・
+  曲面のなめらかさ・稜線）、ui_smoke（GLB のボタンを足した）、実カーネルの部品での書き出し
 - 次の候補: `docs/PLAN.md` 6 章。ほかに今回の作業で出たもの: 「動かしてみる」の直線の動き（引き出し）、断面の切り口を部品・
   フィーチャーの色で塗る（今はパートの色一色）
 
@@ -33,12 +35,13 @@
 | `docs/SPEC.md` | 仕様（ソルバ、スケッチ、フィーチャー、命名、カーネル、アセンブリ、API（9 章）、UI） |
 | `docs/DECISIONS.md` | 設計判断 D1〜D73 と理由、未解決の課題 |
 | `docs/PHASE0.md` | usd-brep の調査結果（API の性質・落とし穴・ファイルの入出力） |
+| `docs/USABILITY.md` | 使い勝手の確認項目と調査結果（手本の CAD との比較。セッションをまたいで積み上げる） |
 
 ## 現在の状態（2026-11-14 の区切り）
 - 揃っているもの: 拘束ソルバ、スケッチ（作図ツール一式・スマート寸法・作図中の推測とスナップ・パターン・ミラー・オフセット・トリム・
   エンティティ変換・外部参照）、フィーチャー（押し出し / カット・回転・スイープ・穴ウィザード・フィレット・面取り・シェル・
   参照平面・直線 / 円形パターン・ミラー）、式と変数、アセンブリ（合致・干渉チェック・部品のパターン）、評価（計測・質量特性）、
-  2 次元図面（PDF・DXF）、USD（.usda）保存、STL・3MF・OBJ の書き出しと読み込み（参照用のボディ。D71）、Tauri のデスクトップ版（文書ごとのウィンドウ）、断面表示（ハンドル付き）、
+  2 次元図面（PDF・DXF）、USD（.usda）保存、STL・3MF・OBJ の書き出しと読み込み（参照用のボディ。D71）、Blender でのレンダリング用の GLB の書き出し（D74）、Tauri のデスクトップ版（文書ごとのウィンドウ）、断面表示（ハンドル付き）、
   デモ部品（板・車）
 - すべて実カーネル（usd-brep）で確認済み。利用者の確認待ちは **DXF の日本語（Shift-JIS にした版。D60）** だけ
 - 性能（この PC、usd-brep）: 車のデモの作成 1.43 秒・全体の再生成 1.28 秒。残りの約 8 割はカーネルの中（D64・D65）
@@ -72,7 +75,7 @@ core/cad/drawing   2 次元図面（D60）: hlr.py（投影・隠線）、docume
                    pdf.py・dxf.py（書き出し。外部ライブラリなし。DXF の全角は Shift-JIS）
 core/cad/geom.py   エッジの折れ線・円の当てはめ（スケッチの外部参照と図面で共用）
 core/cad/doc       History（Undo/Redo）、expr（式・変数）、workspace（開いている文書・保存）、usdio（.usda の読み書き）、
-                   meshio（STL・3MF・OBJ の読み書き）・exchange（取り込み・書き出し。D71）
+                   meshio（STL・3MF・OBJ の読み書き、GLB の書き出し。D74）・exchange（取り込み・書き出し。D71）
 core/cad/agent     AI エージェント（D67）: config（設定・~/.agentcad/agent.json）、providers（Claude = 公式 SDK / OpenAI 互換 = urllib）、
                    tools（CAD の API を呼ぶ道具・全権限）、render（形を PNG に）、prompt（システムプロンプト）、session（会話・裏のスレッド）
 core/cad/api       rpc.py（文書・状態・Undo・ウィンドウ・表示の設定）、agent_api.py（AI）、feature_api.py（フィーチャーの作成・寸法・設定・ツリー）、
@@ -107,6 +110,7 @@ run.bat            利用者用の起動（cd core && python -m cad.api）
 - git: 1 論点 1 コミット。仕様・判断・計画が変わるときは同じ変更で `docs/` も更新する。
   コミットメッセージは英語、ドキュメントとコード内コメントは日本語
 - 新しい判断は `docs/DECISIONS.md` に D 番号を振って追記。計画と変更履歴は `docs/PLAN.md`
+- 使い勝手を調べた・直したら `docs/USABILITY.md` の表と「調査の記録」を更新する
 - 利用者への説明は日本語で簡潔に（利用者の希望）。報告には「確認できたこと / できていないこと」を明記する
 - 起動・ビルド用のバッチファイルや便利スクリプト・インストーラは作らない（利用者がコマンドを打つ。手順は README に書く）
 - README は英語版（`README.md`。GitHub で最初に出る）と日本語版（`README.ja.md`）の 2 つ。片方を変えたらもう片方も同じ内容に直す
@@ -118,5 +122,6 @@ run.bat            利用者用の起動（cd core && python -m cad.api）
 - 起動（開発で画面だけ見る）: `cd core && python -m cad.api --kernel prism --no-browser`
 - 保存形式: `docs/SPEC.md` 8 章（`.usda`。定義は `agentcad:definition` の JSON 文字列。旧 `.ucpart/.ucasm` は開くだけ）
 - API の一覧: `docs/SPEC.md` 9 章、実装は `core/cad/api/*.py` の `methods`
+- API を画面の外（スクリプト・curl）から呼ぶときは `Content-Type: application/json` を付ける（無いと 403。D75）
 - 画面のデバッグ用フック: `window.__agentcad = { viewer, sketch, asm, drawing, app, refresh, ... }`
 - ツールバー（D53）: 画面の自動操作でタブ内のボタンを押すときは `scripts/ui_smoke.py` の `cmd()` を使う
